@@ -48,9 +48,15 @@
   .hl .head input[type=text] { width: 150px; }
   .bar { height: 14px; border-radius: 4px; margin: 8px 0 4px; border: 1px solid var(--line); }
   .tools { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
-  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
   .seg button { border: 0; border-radius: 0; }
-  .seg button.on { background: #5b3a91; }
+  .seg button.on, .tools button.on { background: #5b3a91; }
+  button:disabled { opacity: .4; cursor: default; border-color: var(--line); }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin: 10px 0; }
+  summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+  .check { margin: 0; display: flex; gap: 6px; align-items: center; color: var(--text); }
+  .opt { display: flex; gap: 8px; align-items: center; margin-top: 8px; font-size: 13px; }
+  .opt.off { opacity: .4; }
 
   .tip { background: var(--tip-bg); border: 2px solid var(--tip-border); border-radius: 4px;
     padding: 10px 12px; font-family: "Courier New", Consolas, monospace; font-size: 15px;
@@ -92,6 +98,17 @@
 <main>
 <div>
   <section>
+    <h2>Style</h2>
+    <div class="row">
+      <select id="styleList" style="width:200px" aria-label="Saved styles"></select>
+      <button id="applyStyle">Apply</button>
+      <button id="saveStyle">Save as style</button>
+      <button id="deleteStyle">Delete</button>
+    </div>
+    <div class="hint">A style keeps all of this item's colours, gradient options, highlights and divider, ready to use on another item. It leaves the name and description alone.</div>
+  </section>
+
+  <section>
     <h2>Item name</h2>
     <input type="text" id="name">
     <label>Name gradient (letter by letter)</label>
@@ -105,18 +122,35 @@
       and <code>{#E05050:ruby}</code> picks one flat colour just for that word.</div>
     <label>Description gradient</label>
     <div id="descStops"></div>
-    <div class="row" style="margin-top:8px">
-      <div class="seg" id="descBy">
-        <button data-v="line">Colour each line</button>
-        <button data-v="letter">Colour each letter</button>
-      </div>
+    <label>Colour changes every…</label>
+    <div class="seg" id="descBy">
+      <button data-v="letter">Letter</button>
+      <button data-v="word">Word</button>
+      <button data-v="line">Line</button>
     </div>
-    <div class="row" style="margin-top:8px">
-      <div class="seg" id="mode">
-        <button data-v="whole">Fade across all paragraphs</button>
-        <button data-v="para">Restart each paragraph</button>
-      </div>
+    <label>Gradient restarts…</label>
+    <div class="seg" id="mode">
+      <button data-v="whole">Never</button>
+      <button data-v="para">Each paragraph</button>
+      <button data-v="sentence">Each sentence</button>
+      <button data-v="line">Each line</button>
     </div>
+    <label>Direction</label>
+    <div class="seg" id="dir">
+      <button data-v="forward">Forward</button>
+      <button data-v="mirror" title="Runs through the colours, then back again">There and back</button>
+      <button data-v="alternate" title="Runs backwards every other time the gradient restarts">Alternating</button>
+    </div>
+    <div class="hint" id="lineHint"></div>
+    <details>
+      <summary>Advanced</summary>
+      <div class="opt" id="everyRow"><input type="number" id="every" min="1" max="20" aria-label="Letters per colour">
+        <span>letters per colour. 2 or 3 looks nearly as smooth and uses fewer book pages.</span></div>
+      <div class="opt" id="shiftRow"><input type="number" id="shift" min="0" max="100" aria-label="Shift each line, percent">
+        <span>% shift on each new line, for a diagonal look. Needs "Each line".</span></div>
+      <div class="opt"><label class="check"><input type="checkbox" id="lockLines">
+        Lock line breaks, so lines end in the game where they do in the preview</label></div>
+    </details>
     <label>Highlights (letter by letter)</label>
     <div id="highlights"></div>
     <button id="addHighlight">+ Add highlight</button>
@@ -145,6 +179,10 @@
         <input type="number" id="width" min="20" max="120">
       </div>
       <div>
+        <label>Lines per lore page</label>
+        <input type="number" id="pageLines" min="5" max="14">
+      </div>
+      <div>
         <label>Blend</label>
         <div class="seg" id="blend">
           <button data-v="oklab">Smooth</button>
@@ -152,6 +190,8 @@
         </div>
       </div>
     </div>
+    <div class="hint">If the game breaks lines sooner than the preview does, lower the characters per line.
+      If a book page overflows, lower the lines per page (a book holds 14 at most).</div>
     <div class="hint">"Smooth" blends colours the way the eye sees them,
       so fades between very different colours don't go muddy in the middle.</div>
   </section>
@@ -215,7 +255,10 @@ function sample(stops, t, blend) {
   }
   return toHex(a.map((v, k) => v + (b[k] - v) * f));
 }
-const ramp = (stops, n, blend) => Array.from({ length: n }, (_, i) => sample(stops, n > 1 ? i / (n - 1) : 0, blend));
+// folds a position that runs past the end back the way it came: 0 to 1 is forward, 1 to 2 is the way back
+const fold = p => { p %= 2; return p > 1 ? 2 - p : p; };
+const ramp = (stops, n, blend, dir) => Array.from({ length: n }, (_, i) =>
+  sample(stops, fold((n > 1 ? i / (n - 1) : 0) * (dir === 'mirror' ? 2 : 1)), blend));
 const codesIn = s => (String(s).match(/&#([0-9a-fA-F]{6})/g) || []).map(c => c.slice(2).toUpperCase());
 
 //pallettes. i couldnt think of more dont shoot me lol
@@ -243,13 +286,21 @@ const DEFAULT_ITEM = {
   descBy: 'letter',
   mode: 'whole',
   blend: 'rgb',
+  dir: 'forward',       // or 'mirror' (there and back), 'alternate'
+  nameDir: 'forward',
+  every: 1,             // letters per colour
+  shift: 0,             // % each line starts further along than the last
+  lockLines: null,      // null: on only when the gradient restarts each line
 };
+const clampInt = (v, lo, hi, d) => { const n = parseInt(v); return isNaN(n) ? d : Math.max(lo, Math.min(hi, n)); };
+const linesLocked = () => item.lockLines ?? item.mode === 'line';
 // an item from saved data 
 function itemFrom(o) {
   const { accent, ...rest } = o, old = clean(accent || '');
   const it = JSON.parse(JSON.stringify({ ...DEFAULT_ITEM, ...rest }));
   if (!(o.highlights && o.highlights.length) && old) it.highlights = [{ name: 'highlight', stops: [old] }];
   if (Object.keys(o).length && !o.descBy) it.descBy = 'line';   // saved before the letter option existed
+  it.every = clampInt(it.every, 1, 20, 1); it.shift = clampInt(it.shift, 0, 100, 0);
   if (!it.highlights.length) it.highlights = JSON.parse(JSON.stringify(DEFAULT_ITEM.highlights));
   return it;
 }
@@ -264,6 +315,7 @@ function dividerFrom(o) {
   const divider = blank ? DEFAULT_DIVIDER : o.divider;
   return { divider,
     dividerMode: (!blank && o.dividerMode) || (hasCodes(divider) ? 'codes' : 'gradient'),
+    dividerDir: o.dividerDir || 'forward',
     dividerStops: [...(o.dividerStops && o.dividerStops.length ? o.dividerStops : DEFAULT_DIVIDER_STOPS)] };
 }
 let settings = { width: 48, useDivider: true, ...store.get('settings', {}) };
@@ -279,9 +331,9 @@ function readTag(inner) {
     const name = inner.slice(0, i), flat = name.match(/^#?([0-9a-fA-F]{6})$/), text = inner.slice(i + 1);
     if (flat) return { text, stops: [flat[1].toUpperCase()] };
     const h = findHighlight(name);
-    if (h) return { text, stops: h.stops, name: h.name };
+    if (h) return { text, stops: h.stops, dir: h.dir };
   }
-  return { text: inner, stops: item.highlights[0].stops };
+  return { text: inner, stops: item.highlights[0].stops, dir: item.highlights[0].dir };
 }
 function parseChars(text) {
   const out = [];
@@ -290,7 +342,7 @@ function parseChars(text) {
   const push = s => { for (const c of s) out.push({ c, hl: null }); };
   while ((m = re.exec(text))) {
     push(text.slice(last, m.index));
-    const tag = readTag(m[1]), chars = [...tag.text.trim()], cols = ramp(tag.stops, chars.length, item.blend);
+    const tag = readTag(m[1]), chars = [...tag.text.trim()], cols = ramp(tag.stops, chars.length, item.blend, tag.dir);
     if (/^\s/.test(tag.text)) push(' ');
     chars.forEach((c, i) => out.push({ c, hl: cols[i] }));
     if (/\s$/.test(tag.text)) push(' ');
@@ -331,8 +383,8 @@ function wrap(chars, width) {
   return lines;
 }
 // one colour per character: spaces count toward the fade but get no code
-function colourLetters(text, stops) {
-  const chars = [...text], cols = ramp(stops, chars.length, item.blend);
+function colourLetters(text, stops, dir) {
+  const chars = [...text], cols = ramp(stops, chars.length, item.blend, dir);
   let s = '', active = null;
   chars.forEach((c, i) => {
     if (c.trim() && cols[i] !== active) { s += '&#' + cols[i]; active = cols[i]; }
@@ -342,10 +394,10 @@ function colourLetters(text, stops) {
 }
 function dividerText() {
   const d = settings.divider.trim();
-  return settings.dividerMode === 'gradient' ? colourLetters(stripCodes(d), settings.dividerStops) : d;
+  return settings.dividerMode === 'gradient' ? colourLetters(stripCodes(d), settings.dividerStops, settings.dividerDir) : d;
 }
 //book pages: the game joins pages straight together, so a page can end anywhere 
-const PAGE_COLS = 19, PAGE_LINES = 14; //basically roughly counted from Minecraft lol, it works in testing C:
+const PAGE_COLS = 19, PAGE_LINES = 13; //basically roughly counted from Minecraft lol, it works in testing C:
 // how many lines the text takes up on a book page
 function bookLines(text) {
   let n = 0;
@@ -363,14 +415,15 @@ function bookLines(text) {
   }
   return n;
 }
+const pageLines = () => clampInt(settings.pageLines, 5, 14, PAGE_LINES);
 function paginate(text) {
   // a colour code stays with the character after it
   const units = text.match(/&#[0-9a-fA-F]{6}[^]?|[^]/gu) || [];
-  const pages = [];
+  const pages = [], max = pageLines();
   let page = [];
   for (const u of units) {
     page.push(u);
-    if (bookLines(page.join('')) <= PAGE_LINES) continue;
+    if (bookLines(page.join('')) <= max) continue;
     // full: end the page after its last space or new line, or mid-run for something unbroken like a divider
     let cut = page.length - 1;
     while (cut > 0 && !/\s$/.test(page[cut - 1])) cut--;
@@ -380,37 +433,75 @@ function paginate(text) {
   if (page.length) pages.push(page.join(''));
   return pages;
 }
+// which sentence each character of a paragraph is in; the space between two sentences is in neither (-1)
+function sentenceNumbers(lines) {
+  const flat = lines.flatMap((l, i) => [...(i ? [' '] : []), ...l.map(ch => ch.c)]);
+  const ends = i => {   // does a sentence end just before the space at i?
+    let j = i - 1;
+    while (j >= 0 && /["'”’)\]»]/.test(flat[j])) j--;
+    if (!/[.!?…]/.test(flat[j] || '') || /\p{Ll}/u.test(flat[i + 1] || '')) return false;
+    let w = j; while (w > 0 && flat[w - 1] !== ' ') w--;
+    return flat[j] !== '.' || !/^["'“‘(]*(\p{Lu}|[Mm]rs?|[Mm]s|[Dd]r|[Ss][tr]|[Jj]r)$/u.test(flat.slice(w, j).join(''));
+  };
+  let n = 0, at = 0;
+  const nums = flat.map((c, i) => c === ' ' && ends(i) ? (n++, -1) : n);
+  return lines.map((l, i) => { if (i) at++; const r = nums.slice(at, at + l.length); at += l.length; return r; });
+}
+// the description's gradient: a colour for every character, before highlights
+function fadeColours(paras) {
+  const { mode, descBy, every, dir, shift, descStops, blend } = item;
+  const runs = [];   // a run is one pass of the gradient; it's made of steps that share a colour
+  let run = null, key = null, lineNo = 0;
+  const cells = paras.map(({ lines }, pi) => {
+    const sent = mode === 'sentence' ? sentenceNumbers(lines) : null;
+    return lines.map((line, li) => {
+      lineNo++;
+      return line.map((ch, i) => {
+        if (sent && sent[li][i] < 0) return null;
+        const k = mode === 'line' ? lineNo : mode === 'para' ? pi : sent ? pi + ':' + sent[li][i] : 0;
+        const fresh = k !== key;
+        if (fresh) { key = k; run = { i: runs.length, n: 0, step: 0, line: lineNo }; runs.push(run); }
+        if (descBy === 'letter') run.step = Math.floor(run.n++ / every);
+        else if (!fresh && (descBy === 'word' ? !i || line[i - 1].c === ' ' : run.line !== lineNo)) run.step++;
+        run.line = lineNo;
+        return { run, step: run.step };
+      });
+    });
+  });
+  // lines are all measured against the longest one, so a short line stops partway instead of squeezing the whole gradient in
+  const longest = runs.reduce((n, r) => Math.max(n, r.step), 0);
+  return cells.map(p => p.map(l => l.map(cell => {
+    if (!cell) return null;
+    const { run, step } = cell;
+    const last = mode === 'line' ? longest : run.step;
+    let t = last ? step / last : 0;
+    if (dir === 'alternate' && run.i % 2) t = 1 - t;
+    if (dir === 'mirror') t *= 2;
+    if (mode === 'line') t += run.i * shift / 100;
+    return sample(descStops, fold(t), blend);
+  })));
+}
 function build() {
   // paragraphs, with the typed new lines between them at the odd positions
   const parts = item.desc.trim().split(/(\n(?:[^\S\n]*\n)+)/);
   const paras = parts.filter((p, i) => i % 2 === 0 && p.trim())
     .map(p => wrapParagraph(p, settings.width || 48));
   const breaks = parts.filter((p, i) => i % 2).map(p => p.replace(/[^\n]/g, ''));
-  // one step of the fade per line, or per letter (spaces count toward the fade but get no code)
-  const byLetter = item.descBy === 'letter';
-  const steps = lines => byLetter ? lines.reduce((n, l) => n + l.length, 0) : lines.length;
-  const total = paras.reduce((n, p) => n + steps(p.lines), 0);
-  let g = 0;
+  const fade = fadeColours(paras), locked = linesLocked();
   const descPages = paras.map(({ lines, hard }, pi) => {
-    const cols = item.mode === 'whole'
-      ? Array.from({ length: steps(lines) }, () => sample(item.descStops, total > 1 ? g++ / (total - 1) : 0, item.blend))
-      : ramp(item.descStops, steps(lines), item.blend);
-    let k = 0;
     let s = '', active = null;
-    const shown = lines.map((line, li) => line.map(ch => {
-      const col = cols[byLetter ? k++ : li];
-      return { c: ch.c, col: ch.c === ' ' ? null : (ch.hl || col) };
-    }));
+    const shown = lines.map((line, li) => line.map((ch, i) =>
+      ({ c: ch.c, col: ch.c === ' ' ? null : (ch.hl || fade[pi][li][i]) })));
     shown.forEach((line, li) => {
       for (const ch of line) {
         if (ch.col && ch.col !== active) { s += '&#' + ch.col; active = ch.col; }
         s += ch.c;
       }
-      if (li < shown.length - 1) { if (hard[li]) { s += '\n'; active = null; } else s += ' '; }
+      if (li < shown.length - 1) { if (hard[li] || locked) { s += '\n'; active = null; } else s += ' '; }
     });
     return { text: s, lines: shown, breakAfter: breaks[pi] || '' };
   });
-  const nameText = colourLetters(item.name, item.nameStops);
+  const nameText = colourLetters(item.name, item.nameStops, item.nameDir);
   const div = dividerText();
   const lore = [descPages.map(p => p.text + p.breakAfter).join('')].filter(Boolean);
   if (settings.useDivider && div) { lore.unshift(div); lore.push(div); }
@@ -458,7 +549,7 @@ function renderPages(b) {
   const el = $('pages'); el.innerHTML = '';
   b.pages.forEach((p, i) => {
     const box = document.createElement('div'); box.className = 'page';
-    box.innerHTML = `<div class="head"><b>Page ${i + 1}</b> ${p.label} · ${bookLines(p.text)} of ${PAGE_LINES} lines
+    box.innerHTML = `<div class="head"><b>Page ${i + 1}</b> ${p.label} · ${bookLines(p.text)} of ${pageLines()} lines
       <button>Copy</button></div><pre></pre>`;
     box.querySelector('pre').textContent = p.text;
     box.querySelector('button').onclick = () => copy(p.text, `Page ${i + 1} copied`);
@@ -474,7 +565,8 @@ function copy(text, msg) {
 }
 let tt; function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 1400); }
 
-function stopEditor(host, key, own = () => item, update = window.update) {
+// dirKey: where this gradient keeps its direction; toggle: give it a "There and back" button
+function stopEditor(host, key, own = () => item, update = window.update, dirKey = 'dir', toggle = true) {
   host.innerHTML = '';
   const list = document.createElement('div'); list.className = 'stops';
   const bar = document.createElement('div'); bar.className = 'bar';
@@ -496,9 +588,12 @@ function stopEditor(host, key, own = () => item, update = window.update) {
     });
     paintBar();
   };
+  const back = Object.assign(document.createElement('button'), { textContent: 'There and back', title: 'Runs through the colours, then back again',
+    onclick: () => { own()[dirKey] = own()[dirKey] === 'mirror' ? 'forward' : 'mirror'; update(false); paintBar(); } });
   const paintBar = () => {
-    const cols = ramp(own()[key], 24, item.blend).map(c => '#' + c);
+    const cols = ramp(own()[key], 25, item.blend, own()[dirKey]).map(c => '#' + c);
     bar.style.background = `linear-gradient(90deg, ${cols.join(',')})`;
+    back.classList.toggle('on', own()[dirKey] === 'mirror');
   };
   const sel = document.createElement('select'); sel.style.width = '170px';
   const fillSel = () => { sel.innerHTML = '<option value="">Apply a palette…</option>' +
@@ -514,7 +609,7 @@ function stopEditor(host, key, own = () => item, update = window.update) {
   const save = Object.assign(document.createElement('button'), { textContent: 'Save as palette', onclick: () => {
     const n = prompt('Palette name'); if (!n) return; const p = store.get('palettes', {}); p[n] = [...own()[key]];
     store.set('palettes', p); refreshPaletteMenus(); toast('Palette saved'); } });
-  tools.append(sel, add, rev, imp, save);
+  tools.append(sel, add, rev, ...(toggle ? [back] : []), imp, save);
   host._draw = draw; host._paint = paintBar; host._fill = fillSel;
   draw();
 }
@@ -593,9 +688,27 @@ function refreshLibrary() {
   $('itemList').innerHTML = '<option value="">Saved items…</option>' +
     Object.keys(items).sort().map(n => `<option>${n.replace(/</g, '&lt;')}</option>`).join('');
 }
+const STYLE_ITEM = ['nameStops', 'nameDir', 'descStops', 'highlights', 'descBy', 'every', 'mode', 'dir', 'shift', 'lockLines', 'blend'];
+const STYLE_DIVIDER = ['divider', 'dividerMode', 'dividerStops', 'dividerDir', 'useDivider'];
+const copyOf = (o, keys) => JSON.parse(JSON.stringify(Object.fromEntries(keys.filter(k => k in o).map(k => [k, o[k]]))));
+function refreshStyles() {
+  $('styleList').innerHTML = '<option value="">Saved styles…</option>' +
+    Object.keys(store.get('styles', {})).sort().map(n => `<option>${n.replace(/</g, '&lt;')}</option>`).join('');
+}
+function applyStyle(style) {
+  const look = copyOf(style, STYLE_ITEM), div = copyOf(style, STYLE_DIVIDER);
+  // keep any highlight the description uses that the style doesn't have
+  const used = [...item.desc.matchAll(/\{([^{}:]*):/g)].map(m => m[1].trim().toLowerCase());
+  const has = new Set((look.highlights || []).map(h => h.name.toLowerCase()));
+  look.highlights = [...(look.highlights || []), ...item.highlights.filter(h => !has.has(h.name.toLowerCase()) && used.includes(h.name.toLowerCase()))];
+  item = itemFrom({ ...item, ...look });
+  if (typeof div.divider === 'string') Object.assign(settings, dividerFrom(div));
+  if (typeof div.useDivider === 'boolean') settings.useDivider = div.useDivider;
+  syncInputs(); update(false);
+}
 function loadInto(obj) {
-  const { divider, dividerMode, dividerStops, useDivider, width, ...rest } = JSON.parse(JSON.stringify(obj));
-  if (typeof divider === 'string') Object.assign(settings, dividerFrom({ divider, dividerMode, dividerStops }));
+  const { divider, dividerMode, dividerStops, dividerDir, useDivider, width, ...rest } = JSON.parse(JSON.stringify(obj));
+  if (typeof divider === 'string') Object.assign(settings, dividerFrom({ divider, dividerMode, dividerStops, dividerDir }));
   if (typeof useDivider === 'boolean') settings.useDivider = useDivider;
   if (width) settings.width = width;
   item = itemFrom(rest);
@@ -605,42 +718,79 @@ function loadInto(obj) {
 // boring wiring stuff
 function syncInputs() {
   $('name').value = item.name; $('desc').value = item.desc;
-  $('width').value = settings.width; $('divider').value = settings.divider; $('useDivider').checked = settings.useDivider;
+  $('width').value = settings.width; $('pageLines').value = pageLines(); $('divider').value = settings.divider; $('useDivider').checked = settings.useDivider;
   $('nameStops')._draw(); $('descStops')._draw(); $('dividerStops')._draw(); $('dividerMode')._paint(); $('descBy')._paint(); $('mode')._paint(); $('blend')._paint();
+  $('every').value = item.every; $('shift').value = item.shift;
   drawHighlights();
+}
+function paintOptions() {
+  const perLine = item.mode === 'line';
+  ['descBy', 'mode', 'dir'].forEach(id => $(id)._paint());
+  $('descBy').querySelector('[data-v=line]').disabled = perLine;
+  $('dir').querySelector('[data-v=alternate]').disabled = item.mode === 'whole';
+  $('everyRow').classList.toggle('off', item.descBy !== 'letter'); $('every').disabled = item.descBy !== 'letter';
+  $('shiftRow').classList.toggle('off', !perLine); $('shift').disabled = !perLine;
+  $('lockLines').checked = linesLocked();
+  $('lineHint').textContent = !perLine ? '' : linesLocked()
+    ? 'Each line ends with a real new line, so the gradient restarts in the right place. If the game still breaks lines early, lower the characters per line in Settings.'
+    : 'Line breaks aren\'t locked, so the gradient may restart partway along a line in the game.';
+}
+function setRestart(v) {
+  if ((v === 'line') !== (item.mode === 'line')) item.lockLines = null;
+  item.mode = v;
+  if (v === 'line' && item.descBy === 'line') item.descBy = 'letter';   // one colour per line can't fade along the line
+  if (v === 'whole' && item.dir === 'alternate') item.dir = 'forward';  // nothing to alternate with
 }
 function update(fromInputs = true) {
   if (fromInputs) {
     item.name = $('name').value; item.desc = $('desc').value;
     settings.width = Math.max(10, parseInt($('width').value) || 48);
+    settings.pageLines = clampInt($('pageLines').value, 5, 14, PAGE_LINES);
     const had = hasCodes(settings.divider);
     settings.divider = $('divider').value;
     const has = hasCodes(settings.divider);
     if (has !== had) { settings.dividerMode = has ? 'codes' : 'gradient'; $('dividerMode')._paint(); }
     settings.useDivider = $('useDivider').checked;
+    item.every = clampInt($('every').value, 1, 20, 1); item.shift = clampInt($('shift').value, 0, 100, 0);
   }
+  paintOptions();
   $('nameStops')._paint(); $('descStops')._paint(); $('dividerStops')._paint(); highlightHosts().forEach(h => h._paint());
   store.set('current', item); store.set('settings', settings);
   const b = build(); renderPreview(b); renderPages(b);
 }
 
 $('addHighlight').onclick = addHighlight;
-stopEditor($('nameStops'), 'nameStops');
-stopEditor($('descStops'), 'descStops');
-stopEditor($('dividerStops'), 'dividerStops', () => settings, () => { settings.dividerMode = 'gradient'; $('dividerMode')._paint(); update(false); });
+stopEditor($('nameStops'), 'nameStops', undefined, undefined, 'nameDir');
+stopEditor($('descStops'), 'descStops', undefined, undefined, 'dir', false);
+stopEditor($('dividerStops'), 'dividerStops', () => settings, () => { settings.dividerMode = 'gradient'; $('dividerMode')._paint(); update(false); }, 'dividerDir');
 seg('dividerMode', () => settings.dividerMode, v => settings.dividerMode = v);
 seg('descBy', () => item.descBy, v => item.descBy = v);
-seg('mode', () => item.mode, v => item.mode = v);
+seg('mode', () => item.mode, setRestart);
+seg('dir', () => item.dir, v => item.dir = v);
 seg('blend', () => item.blend, v => item.blend = v);
-['name', 'desc', 'width', 'divider'].forEach(id => $(id).addEventListener('input', () => update()));
+['name', 'desc', 'width', 'pageLines', 'divider', 'every', 'shift'].forEach(id => $(id).addEventListener('input', () => update()));
 $('useDivider').addEventListener('change', () => update());
+$('pageLines').addEventListener('change', () => { $('pageLines').value = pageLines(); });
+$('lockLines').addEventListener('change', () => { item.lockLines = $('lockLines').checked; update(false); });
+['every', 'shift'].forEach(id => $(id).addEventListener('change', () => { $(id).value = item[id]; }));
+
+$('saveStyle').onclick = () => {
+  const n = prompt('Save this style as:', $('styleList').value); if (!n) return;
+  const styles = store.get('styles', {});
+  if (styles[n] && !confirm(`Replace the saved style "${n}"?`)) return;
+  styles[n] = { ...copyOf(item, STYLE_ITEM), ...copyOf(settings, STYLE_DIVIDER) };
+  store.set('styles', styles); refreshStyles(); $('styleList').value = n; toast('Style saved');
+};
+$('applyStyle').onclick = () => { const n = $('styleList').value, s = store.get('styles', {})[n]; if (s) { applyStyle(s); toast('Applied ' + n); } };
+$('deleteStyle').onclick = () => { const n = $('styleList').value; if (!n || !confirm(`Delete the saved style "${n}"?`)) return;
+  const styles = store.get('styles', {}); delete styles[n]; store.set('styles', styles); refreshStyles(); };
 
 $('saveItem').onclick = () => {
   const n = prompt('Save this item as:', item.name.trim()); if (!n) return;
   const items = store.get('items', {});
   if (items[n] && !confirm(`Replace the saved "${n}"?`)) return;
   items[n] = { ...item, divider: settings.divider, dividerMode: settings.dividerMode,
-    dividerStops: [...settings.dividerStops], useDivider: settings.useDivider, width: settings.width };
+    dividerStops: [...settings.dividerStops], dividerDir: settings.dividerDir, useDivider: settings.useDivider, width: settings.width };
   store.set('items', items); refreshLibrary(); $('itemList').value = n; toast('Item saved');
 };
 $('loadItem').onclick = () => { const n = $('itemList').value; const it = store.get('items', {})[n]; if (it) { loadInto(it); toast('Loaded ' + n); } };
@@ -652,10 +802,10 @@ $('newItem').onclick = () => { if (confirm('Start a new item? Unsaved changes to
 // backup stuff because i lost my own items like 40 times 
 function renderFor(it) {
   const keepItem = item, keepSettings = settings;
-  const { divider, dividerMode, dividerStops, useDivider, width, render, ...rest } = it;
+  const { divider, dividerMode, dividerStops, dividerDir, useDivider, width, render, ...rest } = it;
   item = itemFrom(rest);
   settings = { ...settings,
-    ...(typeof divider === 'string' ? dividerFrom({ divider, dividerMode, dividerStops }) : {}),
+    ...(typeof divider === 'string' ? dividerFrom({ divider, dividerMode, dividerStops, dividerDir }) : {}),
     ...(typeof useDivider === 'boolean' ? { useDivider } : {}), ...(width ? { width } : {}) };
   try {
     const b = build();
@@ -670,8 +820,8 @@ function renderFor(it) {
 $('exportAll').onclick = async () => {
   const items = {};
   for (const [n, it] of Object.entries(store.get('items', {}))) items[n] = { ...it, render: renderFor(it) };
-  const data = { app: 'lore-gradient', version: 4, exported: new Date().toISOString(),
-    items, palettes: store.get('palettes', {}), settings, current: item };
+  const data = { app: 'lore-gradient', version: 5, exported: new Date().toISOString(),
+    items, palettes: store.get('palettes', {}), styles: store.get('styles', {}), settings, current: item };
   const json = JSON.stringify(data, null, 2);
   const fname = 'lore-items-' + new Date().toISOString().slice(0, 10) + '.json';
   if (window.showSaveFilePicker) {   // for stuff like chrome
@@ -698,7 +848,7 @@ $('importFile').onchange = async e => {
 };
 function importData(data) {
   const items = store.get('items', {}), pals = store.get('palettes', {});
-  const inItems = data.items || {}, inPals = data.palettes || {};
+  const inItems = data.items || {}, inPals = data.palettes || {}, inStyles = data.styles || {}, styles = store.get('styles', {});
   const clash = Object.keys(inItems).filter(n => items[n]);
   let overwrite = true;
   if (clash.length) overwrite = confirm(`${clash.length} item(s) in the backup have the same name as ones you already have` +
@@ -706,15 +856,17 @@ function importData(data) {
   let added = 0;
   for (const [n, v] of Object.entries(inItems)) if (!items[n] || overwrite) { items[n] = v; added++; }
   for (const [n, v] of Object.entries(inPals)) if (!pals[n] || overwrite) pals[n] = v;
-  store.set('items', items); store.set('palettes', pals);
-  if (data.settings && confirm('Also use the backup\'s settings (line width and divider)?')) {
+  // items ask before replacing; a style with a name you already use keeps yours
+  for (const [n, v] of Object.entries(inStyles)) if (!styles[n]) styles[n] = v;
+  store.set('items', items); store.set('palettes', pals); store.set('styles', styles);
+  if (data.settings && confirm('Also use the backup\'s settings (line width, lines per page and divider)?')) {
     settings = { ...settings, ...data.settings, ...dividerFrom(data.settings) }; syncInputs(); update(false);
   }
-  refreshLibrary(); refreshPaletteMenus();
+  refreshLibrary(); refreshStyles(); refreshPaletteMenus();
   toast(`Imported ${added} item(s)`);
 }
 
-refreshLibrary(); syncInputs(); update(false);
+refreshLibrary(); refreshStyles(); syncInputs(); update(false);
 </script>
 </body>
 </html>

@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sienna's Lore Maker!</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #17121c; --panel: #211a29; --panel2: #2a2134; --line: #3b3048;
+    --text: #e9e3f0; --muted: #a89cb6; --accent: #b28cf0; --warn: #f0b860;
+    --tip-bg: #12061a; --tip-border: #3a1a6b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+  header { padding: 14px 20px; border-bottom: 1px solid var(--line); display: flex;
+    align-items: center; gap: 16px; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  header .lib { display: flex; gap: 6px; align-items: center; margin-left: auto; flex-wrap: wrap; }
+  main { display: grid; grid-template-columns: minmax(360px, 1fr) minmax(420px, 1.15fr);
+    gap: 18px; padding: 18px 20px 40px; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: 14px 16px; margin-bottom: 16px; }
+  section h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em;
+    color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  label { color: var(--muted); font-size: 12px; display: block; margin: 8px 0 4px; }
+  input[type=text], textarea, select, input[type=number] {
+    width: 100%; background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 7px 9px; font: inherit; }
+  textarea { min-height: 190px; resize: vertical; font-family: Consolas, monospace; font-size: 13px; }
+  input[type=number] { width: 80px; }
+  button { background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 6px 11px; font: inherit; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: #5b3a91; border-color: #7a52bd; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .hint code { background: var(--panel2); padding: 1px 4px; border-radius: 4px; color: var(--text); }
+  .stops { display: flex; flex-direction: column; gap: 6px; }
+  .stop { display: flex; gap: 6px; align-items: center; }
+  .stop input[type=color] { width: 34px; height: 30px; padding: 0; border: 1px solid var(--line);
+    border-radius: 6px; background: none; cursor: pointer; }
+  .stop input[type=text] { width: 100px; font-family: Consolas, monospace; text-transform: uppercase; }
+  .stop button { padding: 4px 8px; }
+  .hl { border: 1px solid var(--line); border-radius: 6px; padding: 10px; margin-bottom: 8px; }
+  .hl .head { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+  .hl .head input[type=text] { width: 150px; }
+  .bar { height: 14px; border-radius: 4px; margin: 8px 0 4px; border: 1px solid var(--line); }
+  .tools { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; }
+  .seg button.on { background: #5b3a91; }
+
+  .tip { background: var(--tip-bg); border: 2px solid var(--tip-border); border-radius: 4px;
+    padding: 10px 12px; font-family: "Courier New", Consolas, monospace; font-size: 15px;
+    letter-spacing: .06em; line-height: 1.55; text-shadow: 2px 2px 0 rgba(0,0,0,.55);
+    overflow-x: auto; }
+  .tip .ln { white-space: pre; min-height: 1.55em; }
+  .tip .gap { height: .8em; }
+  .tip .name { font-size: 16px; margin-bottom: 6px; }
+
+  .page { border: 1px solid var(--line); border-radius: 6px; margin-bottom: 10px; background: var(--panel2); }
+  .page .head { display: flex; align-items: center; gap: 10px; padding: 6px 10px;
+    border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+  .page .head b { color: var(--text); }
+  .page .head .warn { color: var(--warn); }
+  .page .head button { margin-left: auto; }
+  .page pre { margin: 0; padding: 8px 10px; white-space: pre-wrap; word-break: break-all;
+    font: 12px/1.45 Consolas, monospace; color: #d7cfe2; max-height: 140px; overflow: auto; }
+  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+    background: #5b3a91; padding: 8px 16px; border-radius: 6px; opacity: 0; transition: opacity .2s;
+    pointer-events: none; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sienna's Lore Maker!</h1>
+  <div class="lib">
+    <select id="itemList" style="width:200px"></select>
+    <button id="loadItem">Load</button>
+    <button id="saveItem" class="primary">Save item</button>
+    <button id="deleteItem">Delete</button>
+    <button id="newItem">New</button>
+    <button id="exportAll" title="Save all items, palettes and settings to a backup file">Export</button>
+    <button id="importAll" title="Load items and palettes from a backup file">Import</button>
+    <input type="file" id="importFile" accept=".json,application/json" hidden>
+  </div>
+</header>
+
+<main>
+<div>
+  <section>
+    <h2>Item name</h2>
+    <input type="text" id="name">
+    <label>Name gradient (letter by letter)</label>
+    <div id="nameStops"></div>
+  </section>
+
+  <section>
+    <h2>Description</h2>
+    <textarea id="desc" spellcheck="true"></textarea>
+    <div class="hint">Wrap words in braces to highlight them: <code>{runes:glowing runes}</code> uses the highlight named "runes",
+      and <code>{#E05050:ruby}</code> picks one flat colour just for that word.</div>
+    <label>Description gradient</label>
+    <div id="descStops"></div>
+    <div class="row" style="margin-top:8px">
+      <div class="seg" id="descBy">
+        <button data-v="line">Colour each line</button>
+        <button data-v="letter">Colour each letter</button>
+      </div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <div class="seg" id="mode">
+        <button data-v="whole">Fade across all paragraphs</button>
+        <button data-v="para">Restart each paragraph</button>
+      </div>
+    </div>
+    <label>Highlights (letter by letter)</label>
+    <div id="highlights"></div>
+    <button id="addHighlight">+ Add highlight</button>
+  </section>
+
+  <section>
+    <h2>Divider</h2>
+    <input type="text" id="divider" aria-label="Divider text" placeholder="Type or paste your divider here">
+    <label>Divider gradient (letter by letter)</label>
+    <div class="seg" id="dividerMode">
+      <button data-v="gradient">Use the gradient</button>
+      <button data-v="codes">Use codes in the text</button>
+    </div>
+    <div id="dividerStops" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:6px">
+      <label style="margin:0;display:flex;gap:6px;align-items:center;color:var(--text)">
+        <input type="checkbox" id="useDivider"> Add the divider before and after the description</label>
+    </div>
+  </section>
+
+  <section>
+    <h2>Settings</h2>
+    <div class="row">
+      <div>
+        <label>Characters per lore line</label>
+        <input type="number" id="width" min="20" max="120">
+      </div>
+      <div>
+        <label>Blend</label>
+        <div class="seg" id="blend">
+          <button data-v="oklab">Smooth</button>
+          <button data-v="rgb">Simple (RGB)</button>
+        </div>
+      </div>
+    </div>
+    <div class="hint">"Smooth" blends colours the way the eye sees them,
+      so fades between very different colours don't go muddy in the middle.</div>
+  </section>
+</div>
+
+<div>
+  <section>
+    <h2>Preview</h2>
+    <div class="tip" id="preview"></div>
+  </section>
+  <section>
+    <h2>Book pages</h2>
+    <div class="row" style="margin-bottom:10px">
+      <span class="hint" style="margin:0">Paste each page into the book and quill in order. Use the Copy buttons: they keep the spaces and new lines at the ends of pages.</span>
+    </div>
+    <div id="pages"></div>
+  </section>
+</div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+//colour math! this part just cleans up the colour codes so they're consistent
+const clean = h => { h = String(h).trim().replace(/^#/, '').toUpperCase();
+  if (/^[0-9A-F]{3}$/.test(h)) h = h.split('').map(c => c + c).join('');
+  return /^[0-9A-F]{6}$/.test(h) ? h : null; };
+const toRgb = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
+const toHex = rgb => rgb.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('').toUpperCase();
+const lin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+    const unlin = c => 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
+// lots of numbers here! essentially, computers and eyes see colour differently. computers use RGB but there's another colour space called "Oklab" which emulates what your eyes interpret as 'equal steps' between colour a bit differently.
+// so when blend is set to "smooth" and not "simple" then i convert the gradient stops into oklab, find the specific colours each letter / line needs, then convert back
+//these are all published numbers, not random shit I made up lol - https://en.wikipedia.org/wiki/Oklab_color_space to check out how it works! 
+function toLab([r, g, b]) {
+  r = lin(r); g = lin(g); b = lin(b);
+  const l = Math.cbrt(0.4122214708*r + 0.5363325363*g + 0.0514459929*b);
+  const m = Math.cbrt(0.2119034982*r + 0.6806995451*g + 0.1073969566*b);
+  const s = Math.cbrt(0.0883024619*r + 0.2817188376*g + 0.6299787005*b);
+  return [0.2104542553*l + 0.7936177850*m - 0.0040720468*s,
+          1.9779984951*l - 2.4285922050*m + 0.4505937099*s,
+          0.0259040371*l + 0.7827717662*m - 0.8086757660*s];
+}
+function fromLab([L, a, b]) {
+  const l = (L + 0.3963377774*a + 0.2158037573*b) ** 3;
+  const m = (L - 0.1055613458*a - 0.0638541728*b) ** 3;
+  const s = (L - 0.0894841775*a - 1.2914855480*b) ** 3;
+  return [unlin( 4.0767416621*l - 3.3077115913*m + 0.2309699292*s),
+          unlin(-1.2684380046*l + 2.6097574011*m - 0.3413193965*s),
+          unlin(-0.0041960863*l - 0.7034186147*m + 1.7076147010*s)];
+}
+//this is how we calculate exactly what colours we need at each stage. we take the number of stops, the type of blend and the position we're at, and it returns a colour some 'distance' between the two colours
+function sample(stops, t, blend) {
+  if (!stops.length) return 'FFFFFF';
+  if (stops.length === 1) return stops[0];
+  t = Math.max(0, Math.min(1, t));
+  const p = t * (stops.length - 1), i = Math.min(Math.floor(p), stops.length - 2), f = p - i;
+  const a = toRgb(stops[i]), b = toRgb(stops[i + 1]);
+  if (blend === 'oklab') { 
+    const A = toLab(a), B = toLab(b);
+    return toHex(fromLab(A.map((v, k) => v + (B[k] - v) * f)));
+  }
+  return toHex(a.map((v, k) => v + (b[k] - v) * f));
+}
+const ramp = (stops, n, blend) => Array.from({ length: n }, (_, i) => sample(stops, n > 1 ? i / (n - 1) : 0, blend));
+const codesIn = s => (String(s).match(/&#([0-9a-fA-F]{6})/g) || []).map(c => c.slice(2).toUpperCase());
+
+//pallettes. i couldnt think of more dont shoot me lol
+const BUILTIN = {
+  'Starsilver': ['ABF1FF', 'BEBEBE'],
+  'Steel': ['F4F7FA', 'C9D2DC', '9AA6B4'],
+  'Gold': ['FFEBA8', 'E8B84A', 'B5832A'],
+  'Rose gold': ['FBD3CB', 'E0A096', 'B97A70'],
+  'Bronze': ['F0C58C', 'C0803E', '8E5B2E'],
+  'Iron': ['E2E2E2', '9A9A9A']
+};
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('loreMaker.' + k)) ?? d; } catch { return d; } },
+  set(k, v) { localStorage.setItem('loreMaker.' + k, JSON.stringify(v)); },
+};
+const palettes = () => ({ ...BUILTIN, ...store.get('palettes', {}) });
+
+//i'm so creative 
+const DEFAULT_ITEM = {
+  name: 'Ruby Sword',
+  nameStops: ['FFB0B0', 'A02C3C'],
+  desc: "Slim, quick, and over-engineered for close quarters, its swept guard frames a faceted {E05050:ruby} that winks like a seal ring—proof of lineage before the steel ever clears the scabbard.\n\nAlong the clean blade lie {runes:glowing runes} that give clear indication of the sword's magical nature.",
+  descStops: ['FFB0B0', 'A02C3C'],
+  highlights: [{ name: 'runes', stops: ['FFEBA8', 'E8B84A', 'B5832A'] }],
+  descBy: 'letter',
+  mode: 'whole',
+  blend: 'rgb',
+};
+// an item from saved data 
+function itemFrom(o) {
+  const { accent, ...rest } = o, old = clean(accent || '');
+  const it = JSON.parse(JSON.stringify({ ...DEFAULT_ITEM, ...rest }));
+  if (!(o.highlights && o.highlights.length) && old) it.highlights = [{ name: 'highlight', stops: [old] }];
+  if (Object.keys(o).length && !o.descBy) it.descBy = 'line';   // saved before the letter option existed
+  if (!it.highlights.length) it.highlights = JSON.parse(JSON.stringify(DEFAULT_ITEM.highlights));
+  return it;
+}
+let item = itemFrom(store.get('current', {}));
+const DEFAULT_DIVIDER = '────────────────────────';
+const DEFAULT_DIVIDER_STOPS = ['8C8C8C', '404040', '8C8C8C'];
+const hasCodes = s => /&#[0-9a-fA-F]{6}/.test(s);
+const stripCodes = s => s.replace(/&#[0-9a-fA-F]{6}/g, '');
+// divider text, colour mode and stops from saved data
+function dividerFrom(o) {
+  const blank = !o.divider || !o.divider.trim();
+  const divider = blank ? DEFAULT_DIVIDER : o.divider;
+  return { divider,
+    dividerMode: (!blank && o.dividerMode) || (hasCodes(divider) ? 'codes' : 'gradient'),
+    dividerStops: [...(o.dividerStops && o.dividerStops.length ? o.dividerStops : DEFAULT_DIVIDER_STOPS)] };
+}
+let settings = { width: 48, useDivider: true, ...store.get('settings', {}) };
+// an empty divider box falls back to the default
+settings = { ...settings, ...dividerFrom(settings) };
+
+// description to lines
+const findHighlight = name => item.highlights.find(h => h.name.toLowerCase() === name.trim().toLowerCase());
+// what's inside a pair of braces: the words, and the colours to run across them
+function readTag(inner) {
+  const i = inner.indexOf(':');
+  if (i >= 0) {
+    const name = inner.slice(0, i), flat = name.match(/^#?([0-9a-fA-F]{6})$/), text = inner.slice(i + 1);
+    if (flat) return { text, stops: [flat[1].toUpperCase()] };
+    const h = findHighlight(name);
+    if (h) return { text, stops: h.stops, name: h.name };
+  }
+  return { text: inner, stops: item.highlights[0].stops };
+}
+function parseChars(text) {
+  const out = [];
+  const re = /\{([^}]*)\}/g;
+  let last = 0, m;
+  const push = s => { for (const c of s) out.push({ c, hl: null }); };
+  while ((m = re.exec(text))) {
+    push(text.slice(last, m.index));
+    const tag = readTag(m[1]), chars = [...tag.text.trim()], cols = ramp(tag.stops, chars.length, item.blend);
+    if (/^\s/.test(tag.text)) push(' ');
+    chars.forEach((c, i) => out.push({ c, hl: cols[i] }));
+    if (/\s$/.test(tag.text)) push(' ');
+    last = re.lastIndex;
+  }
+  push(text.slice(last));
+  // collapse runs of spaces, but keep new lines
+  const res = [], last1 = () => res.length ? res[res.length - 1].c : '\n';
+  for (const ch of out) {
+    if (ch.c === '\n') { if (last1() === ' ') res.pop(); res.push({ c: '\n', hl: null }); }
+    else if (/\s/.test(ch.c)) { if (last1() !== ' ' && last1() !== '\n') res.push({ c: ' ', hl: ch.hl }); }
+    else res.push(ch);
+  }
+  while (res.length && /\s/.test(last1())) res.pop();
+  return res;
+}
+// a paragraph as wrapped lines; hard[i] is true where line i ends in a typed new line
+function wrapParagraph(text, width) {
+  const segs = [[]];
+  for (const ch of parseChars(text)) { if (ch.c === '\n') segs.push([]); else segs[segs.length - 1].push(ch); }
+  const lines = [], hard = [];
+  for (const s of segs) { for (const l of wrap(s, width)) { lines.push(l); hard.push(false); } if (hard.length) hard[hard.length - 1] = true; }
+  return { lines, hard };
+}
+function wrap(chars, width) {
+  const words = []; let cur = [];
+  for (const ch of chars) {
+    if (ch.c === ' ') { if (cur.length) words.push(cur); cur = []; }
+    else cur.push(ch);
+  }
+  if (cur.length) words.push(cur);
+  const lines = []; let line = null;
+  for (const w of words) {
+    if (line && line.length + 1 + w.length <= width) { line.push({ c: ' ', hl: w[0].hl === line[line.length-1].hl ? w[0].hl : null }, ...w); }
+    else { if (line) lines.push(line); line = [...w]; }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+// one colour per character: spaces count toward the fade but get no code
+function colourLetters(text, stops) {
+  const chars = [...text], cols = ramp(stops, chars.length, item.blend);
+  let s = '', active = null;
+  chars.forEach((c, i) => {
+    if (c.trim() && cols[i] !== active) { s += '&#' + cols[i]; active = cols[i]; }
+    s += c;
+  });
+  return s;
+}
+function dividerText() {
+  const d = settings.divider.trim();
+  return settings.dividerMode === 'gradient' ? colourLetters(stripCodes(d), settings.dividerStops) : d;
+}
+//book pages: the game joins pages straight together, so a page can end anywhere 
+const PAGE_COLS = 19, PAGE_LINES = 14; //basically roughly counted from Minecraft lol, it works in testing C:
+// how many lines the text takes up on a book page
+function bookLines(text) {
+  let n = 0;
+  for (const para of text.split('\n')) {
+    let rows = 1, used = 0;
+    for (const [, word, space] of para.matchAll(/([^ ]*)( *)/g)) {
+      if (word) {
+        if (used && used + word.length > PAGE_COLS) { rows++; used = 0; }
+        used += word.length;
+        while (used > PAGE_COLS) { rows++; used -= PAGE_COLS; }
+      }
+      used += space.length;   // a space at the end of a full line doesn't start a new one
+    }
+    n += rows;
+  }
+  return n;
+}
+function paginate(text) {
+  // a colour code stays with the character after it
+  const units = text.match(/&#[0-9a-fA-F]{6}[^]?|[^]/gu) || [];
+  const pages = [];
+  let page = [];
+  for (const u of units) {
+    page.push(u);
+    if (bookLines(page.join('')) <= PAGE_LINES) continue;
+    // full: end the page after its last space or new line, or mid-run for something unbroken like a divider
+    let cut = page.length - 1;
+    while (cut > 0 && !/\s$/.test(page[cut - 1])) cut--;
+    if (!cut || page.slice(cut, -1).join('').length > 2 * PAGE_COLS) cut = page.length - 1;
+    pages.push(page.slice(0, cut).join('')); page = page.slice(cut);
+  }
+  if (page.length) pages.push(page.join(''));
+  return pages;
+}
+function build() {
+  // paragraphs, with the typed new lines between them at the odd positions
+  const parts = item.desc.trim().split(/(\n(?:[^\S\n]*\n)+)/);
+  const paras = parts.filter((p, i) => i % 2 === 0 && p.trim())
+    .map(p => wrapParagraph(p, settings.width || 48));
+  const breaks = parts.filter((p, i) => i % 2).map(p => p.replace(/[^\n]/g, ''));
+  // one step of the fade per line, or per letter (spaces count toward the fade but get no code)
+  const byLetter = item.descBy === 'letter';
+  const steps = lines => byLetter ? lines.reduce((n, l) => n + l.length, 0) : lines.length;
+  const total = paras.reduce((n, p) => n + steps(p.lines), 0);
+  let g = 0;
+  const descPages = paras.map(({ lines, hard }, pi) => {
+    const cols = item.mode === 'whole'
+      ? Array.from({ length: steps(lines) }, () => sample(item.descStops, total > 1 ? g++ / (total - 1) : 0, item.blend))
+      : ramp(item.descStops, steps(lines), item.blend);
+    let k = 0;
+    let s = '', active = null;
+    const shown = lines.map((line, li) => line.map(ch => {
+      const col = cols[byLetter ? k++ : li];
+      return { c: ch.c, col: ch.c === ' ' ? null : (ch.hl || col) };
+    }));
+    shown.forEach((line, li) => {
+      for (const ch of line) {
+        if (ch.col && ch.col !== active) { s += '&#' + ch.col; active = ch.col; }
+        s += ch.c;
+      }
+      if (li < shown.length - 1) { if (hard[li]) { s += '\n'; active = null; } else s += ' '; }
+    });
+    return { text: s, lines: shown, breakAfter: breaks[pi] || '' };
+  });
+  const nameText = colourLetters(item.name, item.nameStops);
+  const div = dividerText();
+  const lore = [descPages.map(p => p.text + p.breakAfter).join('')].filter(Boolean);
+  if (settings.useDivider && div) { lore.unshift(div); lore.push(div); }
+  const pages = [...paginate(nameText).map(text => ({ label: 'Name', text })),
+    ...paginate(lore.join('\n')).map(text => ({ label: 'Lore', text }))];
+  return { pages, descPages, nameText, div };
+}
+
+// boring rendering stuff
+const $ = id => document.getElementById(id);
+function spansFromCodes(text) {
+  const frag = document.createDocumentFragment();
+  const parts = text.split(/&#([0-9a-fA-F]{6})/);
+  let col = 'FFFFFF';
+  parts.forEach((p, i) => {
+    if (i % 2) { col = p.toUpperCase(); return; }
+    if (!p) return;
+    const sp = document.createElement('span'); sp.style.color = '#' + col; sp.textContent = p; frag.appendChild(sp);
+  });
+  return frag;
+}
+function renderPreview(b) {
+  const el = $('preview'); el.innerHTML = '';
+  const n = document.createElement('div'); n.className = 'ln name'; n.appendChild(spansFromCodes(b.nameText)); el.appendChild(n);
+  const divLine = () => { if (settings.useDivider && b.div) {
+    const d = document.createElement('div'); d.className = 'ln'; d.appendChild(spansFromCodes(b.div.replace(/\s*\n\s*/g, ''))); el.appendChild(d); } };
+  divLine();
+  b.descPages.forEach((p, pi) => {
+    const blanks = pi ? b.descPages[pi - 1].breakAfter.length - 1 : 0;
+    for (let k = 0; k < blanks; k++) { const g = document.createElement('div'); g.className = 'gap'; el.appendChild(g); }
+    p.lines.forEach(line => {
+      const d = document.createElement('div'); d.className = 'ln';
+      let col = null, sp = null;
+      line.forEach(ch => {
+        const c = ch.col || col;
+        if (!sp || c !== col) { sp = document.createElement('span'); sp.style.color = '#' + (c || 'FFFFFF'); d.appendChild(sp); col = c; }
+        sp.textContent += ch.c;
+      });
+      el.appendChild(d);
+    });
+  });
+  divLine();
+}
+function renderPages(b) {
+  const el = $('pages'); el.innerHTML = '';
+  b.pages.forEach((p, i) => {
+    const box = document.createElement('div'); box.className = 'page';
+    box.innerHTML = `<div class="head"><b>Page ${i + 1}</b> ${p.label} · ${bookLines(p.text)} of ${PAGE_LINES} lines
+      <button>Copy</button></div><pre></pre>`;
+    box.querySelector('pre').textContent = p.text;
+    box.querySelector('button').onclick = () => copy(p.text, `Page ${i + 1} copied`);
+    el.appendChild(box);
+  });
+}
+function copy(text, msg) {
+  const done = () => toast(msg);
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback);
+  else fallback();
+  function fallback() { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t);
+    t.select(); document.execCommand('copy'); t.remove(); done(); }
+}
+let tt; function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 1400); }
+
+function stopEditor(host, key, own = () => item, update = window.update) {
+  host.innerHTML = '';
+  const list = document.createElement('div'); list.className = 'stops';
+  const bar = document.createElement('div'); bar.className = 'bar';
+  const tools = document.createElement('div'); tools.className = 'tools';
+  host.append(list, bar, tools);
+  const draw = () => {
+    list.innerHTML = '';
+    own()[key].forEach((h, i) => {
+      const row = document.createElement('div'); row.className = 'stop';
+      row.innerHTML = `<input type="color"><input type="text" maxlength="7"><button title="Move up">↑</button><button title="Move down">↓</button><button title="Remove">✕</button>`;
+      const [pick, txt, up, down, del] = row.children;
+      pick.value = '#' + h; txt.value = h;
+      pick.oninput = () => { own()[key][i] = pick.value.slice(1).toUpperCase(); txt.value = own()[key][i]; update(false); };
+      txt.oninput = () => { const c = clean(txt.value); if (c) { own()[key][i] = c; pick.value = '#' + c; update(false); } };
+      up.onclick = () => { if (i) { [own()[key][i-1], own()[key][i]] = [own()[key][i], own()[key][i-1]]; draw(); update(false); } };
+      down.onclick = () => { if (i < own()[key].length - 1) { [own()[key][i+1], own()[key][i]] = [own()[key][i], own()[key][i+1]]; draw(); update(false); } };
+      del.onclick = () => { if (own()[key].length > 1) { own()[key].splice(i, 1); draw(); update(false); } };
+      list.appendChild(row);
+    });
+    paintBar();
+  };
+  const paintBar = () => {
+    const cols = ramp(own()[key], 24, item.blend).map(c => '#' + c);
+    bar.style.background = `linear-gradient(90deg, ${cols.join(',')})`;
+  };
+  const sel = document.createElement('select'); sel.style.width = '170px';
+  const fillSel = () => { sel.innerHTML = '<option value="">Apply a palette…</option>' +
+    Object.keys(palettes()).map(n => `<option>${n.replace(/</g, '&lt;')}</option>`).join(''); };
+  fillSel();
+  sel.onchange = () => { const p = palettes()[sel.value]; if (p) { own()[key] = [...p]; draw(); update(false); } sel.value = ''; };
+  const add = Object.assign(document.createElement('button'), { textContent: '+ Colour', onclick: () => { own()[key].push(own()[key][own()[key].length - 1]); draw(); update(false); } });
+  const rev = Object.assign(document.createElement('button'), { textContent: 'Reverse', onclick: () => { own()[key].reverse(); draw(); update(false); } });
+  const imp = Object.assign(document.createElement('button'), { textContent: 'Colours from code…', onclick: () => {
+    const s = prompt('Paste text with &#RRGGBB codes (for example a name you made before). Its colours become this gradient.');
+    if (s == null) return; const c = codesIn(s); if (!c.length) return alert('No &#RRGGBB codes found.');
+    own()[key] = c.filter((v, i) => v !== c[i - 1]); draw(); update(false); } });
+  const save = Object.assign(document.createElement('button'), { textContent: 'Save as palette', onclick: () => {
+    const n = prompt('Palette name'); if (!n) return; const p = store.get('palettes', {}); p[n] = [...own()[key]];
+    store.set('palettes', p); refreshPaletteMenus(); toast('Palette saved'); } });
+  tools.append(sel, add, rev, imp, save);
+  host._draw = draw; host._paint = paintBar; host._fill = fillSel;
+  draw();
+}
+function refreshPaletteMenus() { ['nameStops', 'descStops', 'dividerStops'].forEach(id => $(id)._fill());
+  highlightHosts().forEach(h => h._fill()); }
+
+const highlightHosts = () => [...document.querySelectorAll('#highlights .stopsHost')];
+function setDescription(text) { item.desc = text; $('desc').value = text; }
+function drawHighlights() {
+  const el = $('highlights'); el.innerHTML = '';
+  item.highlights.forEach((h, i) => {
+    const box = document.createElement('div'); box.className = 'hl';
+    box.innerHTML = `<div class="head"><input type="text" maxlength="24" aria-label="Highlight name">
+      <button title="Highlights the words you've selected in the description">Use on selected words</button>
+      <button title="Delete this highlight">✕</button></div><div class="stopsHost"></div>`;
+    const [name, use, del] = box.querySelector('.head').children;
+    name.value = h.name;
+    name.onchange = () => { renameHighlight(h, name.value); name.value = h.name; };
+    use.onmousedown = e => e.preventDefault();  
+    use.onclick = () => highlightSelection(h);
+    del.onclick = () => deleteHighlight(h);
+    el.appendChild(box);
+    stopEditor(box.querySelector('.stopsHost'), 'stops', () => h);
+  });
+}
+function renameHighlight(h, to) {
+  to = to.replace(/[{}:]/g, '').trim();
+  if (!to || to === h.name) return;
+  if (/^#?[0-9a-fA-F]{6}$/.test(to)) return toast('That name looks like a colour code');
+  const other = findHighlight(to);
+  if (other && other !== h) return toast('Another highlight has that name');
+  const from = h.name.toLowerCase();
+  setDescription(item.desc.replace(/\{([^{}:]*):/g, (m, n) => n.trim().toLowerCase() === from ? '{' + to + ':' : m));
+  h.name = to; update(false);
+}
+function deleteHighlight(h) {
+  if (item.highlights.length === 1) return toast('Keep at least one highlight');
+  const name = h.name.toLowerCase();
+  setDescription(item.desc.replace(/\{([^{}:]*):/g, (m, n) => n.trim().toLowerCase() === name ? '{' : m));
+  item.highlights = item.highlights.filter(x => x !== h);
+  drawHighlights(); update(false);
+}
+function addHighlight() {
+  let n = item.highlights.length + 1; while (findHighlight('highlight' + n)) n++;
+  item.highlights.push({ name: 'highlight' + n, stops: [...BUILTIN['Gold']] });
+  drawHighlights(); update(false);
+  const box = $('highlights').lastElementChild.querySelector('input'); box.focus(); box.select();
+}
+function highlightSelection(h) {
+  const ta = $('desc'), v = ta.value; let a = ta.selectionStart, b = ta.selectionEnd;
+  while (a < b && /\s/.test(v[a])) a++;
+  while (b > a && /\s/.test(v[b - 1])) b--;
+  const open = v.lastIndexOf('{', a), shut = v.indexOf('}', Math.max(a, b - 1));
+  let text = v.slice(a, b);
+  if (a < b && open >= 0 && shut >= 0 && !v.slice(open, shut).includes('}') && !v.slice(open + 1, shut).includes('{')) {
+    a = open; b = shut + 1; text = readTag(v.slice(open + 1, shut)).text;
+  }
+  if (a === b) return toast('Select some words in the description first');
+  if (/[{}]/.test(text) || /\n\s*\n/.test(text)) return toast('Select words in one paragraph, without braces');
+  const tag = '{' + h.name + ':' + text + '}';
+  ta.focus(); ta.setSelectionRange(a, b);
+  if (!document.execCommand('insertText', false, tag)) ta.setRangeText(tag, a, b, 'end');   // insertText keeps Ctrl+Z working
+  update();
+}
+
+function seg(id, get, set) {
+  const el = $(id);
+  const paint = () => [...el.children].forEach(b => b.classList.toggle('on', b.dataset.v === get()));
+  [...el.children].forEach(b => b.onclick = () => { set(b.dataset.v); paint(); update(false); });
+  el._paint = paint; paint();
+}
+
+// boring lib stuff
+function refreshLibrary() {
+  const items = store.get('items', {});
+  $('itemList').innerHTML = '<option value="">Saved items…</option>' +
+    Object.keys(items).sort().map(n => `<option>${n.replace(/</g, '&lt;')}</option>`).join('');
+}
+function loadInto(obj) {
+  const { divider, dividerMode, dividerStops, useDivider, width, ...rest } = JSON.parse(JSON.stringify(obj));
+  if (typeof divider === 'string') Object.assign(settings, dividerFrom({ divider, dividerMode, dividerStops }));
+  if (typeof useDivider === 'boolean') settings.useDivider = useDivider;
+  if (width) settings.width = width;
+  item = itemFrom(rest);
+  syncInputs(); update(false);
+}
+
+// boring wiring stuff
+function syncInputs() {
+  $('name').value = item.name; $('desc').value = item.desc;
+  $('width').value = settings.width; $('divider').value = settings.divider; $('useDivider').checked = settings.useDivider;
+  $('nameStops')._draw(); $('descStops')._draw(); $('dividerStops')._draw(); $('dividerMode')._paint(); $('descBy')._paint(); $('mode')._paint(); $('blend')._paint();
+  drawHighlights();
+}
+function update(fromInputs = true) {
+  if (fromInputs) {
+    item.name = $('name').value; item.desc = $('desc').value;
+    settings.width = Math.max(10, parseInt($('width').value) || 48);
+    const had = hasCodes(settings.divider);
+    settings.divider = $('divider').value;
+    const has = hasCodes(settings.divider);
+    if (has !== had) { settings.dividerMode = has ? 'codes' : 'gradient'; $('dividerMode')._paint(); }
+    settings.useDivider = $('useDivider').checked;
+  }
+  $('nameStops')._paint(); $('descStops')._paint(); $('dividerStops')._paint(); highlightHosts().forEach(h => h._paint());
+  store.set('current', item); store.set('settings', settings);
+  const b = build(); renderPreview(b); renderPages(b);
+}
+
+$('addHighlight').onclick = addHighlight;
+stopEditor($('nameStops'), 'nameStops');
+stopEditor($('descStops'), 'descStops');
+stopEditor($('dividerStops'), 'dividerStops', () => settings, () => { settings.dividerMode = 'gradient'; $('dividerMode')._paint(); update(false); });
+seg('dividerMode', () => settings.dividerMode, v => settings.dividerMode = v);
+seg('descBy', () => item.descBy, v => item.descBy = v);
+seg('mode', () => item.mode, v => item.mode = v);
+seg('blend', () => item.blend, v => item.blend = v);
+['name', 'desc', 'width', 'divider'].forEach(id => $(id).addEventListener('input', () => update()));
+$('useDivider').addEventListener('change', () => update());
+
+$('saveItem').onclick = () => {
+  const n = prompt('Save this item as:', item.name.trim()); if (!n) return;
+  const items = store.get('items', {});
+  if (items[n] && !confirm(`Replace the saved "${n}"?`)) return;
+  items[n] = { ...item, divider: settings.divider, dividerMode: settings.dividerMode,
+    dividerStops: [...settings.dividerStops], useDivider: settings.useDivider, width: settings.width };
+  store.set('items', items); refreshLibrary(); $('itemList').value = n; toast('Item saved');
+};
+$('loadItem').onclick = () => { const n = $('itemList').value; const it = store.get('items', {})[n]; if (it) { loadInto(it); toast('Loaded ' + n); } };
+$('deleteItem').onclick = () => { const n = $('itemList').value; if (!n || !confirm(`Delete the saved "${n}"?`)) return;
+  const items = store.get('items', {}); delete items[n]; store.set('items', items); refreshLibrary(); };
+$('newItem').onclick = () => { if (confirm('Start a new item? Unsaved changes to this one are lost.'))
+  loadInto({ ...item, name: '', desc: '' }); };
+
+// backup stuff because i lost my own items like 40 times 
+function renderFor(it) {
+  const keepItem = item, keepSettings = settings;
+  const { divider, dividerMode, dividerStops, useDivider, width, render, ...rest } = it;
+  item = itemFrom(rest);
+  settings = { ...settings,
+    ...(typeof divider === 'string' ? dividerFrom({ divider, dividerMode, dividerStops }) : {}),
+    ...(typeof useDivider === 'boolean' ? { useDivider } : {}), ...(width ? { width } : {}) };
+  try {
+    const b = build();
+    const paragraphs = b.descPages.map(p => p.lines.map(line => {
+      let s = '', active = null;
+      for (const ch of line) { if (ch.col && ch.col !== active) { s += '&#' + ch.col; active = ch.col; } s += ch.c; }
+      return s;
+    }));
+    return { name: b.nameText, divider: settings.useDivider ? b.div : '', pages: b.pages, paragraphs };
+  } finally { item = keepItem; settings = keepSettings; }
+}
+$('exportAll').onclick = async () => {
+  const items = {};
+  for (const [n, it] of Object.entries(store.get('items', {}))) items[n] = { ...it, render: renderFor(it) };
+  const data = { app: 'lore-gradient', version: 4, exported: new Date().toISOString(),
+    items, palettes: store.get('palettes', {}), settings, current: item };
+  const json = JSON.stringify(data, null, 2);
+  const fname = 'lore-items-' + new Date().toISOString().slice(0, 10) + '.json';
+  if (window.showSaveFilePicker) {   // for stuff like chrome
+    try {
+      const h = await showSaveFilePicker({ suggestedName: fname,
+        types: [{ description: 'Lore backup', accept: { 'application/json': ['.json'] } }] });
+      const w = await h.createWritable(); await w.write(json); await w.close();
+      return toast('Backup saved');
+    } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');   // for other stuff that doesn't let you pick your folder
+  a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+  a.download = fname; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast('Backup downloaded');
+};
+//hey remember those things you exported?
+$('importAll').onclick = () => $('importFile').click();
+$('importFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  let data;
+  try { data = JSON.parse(await f.text()); } catch { return alert('That file is not a lore backup.'); }
+  if (data.app !== 'lore-gradient') return alert('That file is not a lore backup.');
+  importData(data);
+};
+function importData(data) {
+  const items = store.get('items', {}), pals = store.get('palettes', {});
+  const inItems = data.items || {}, inPals = data.palettes || {};
+  const clash = Object.keys(inItems).filter(n => items[n]);
+  let overwrite = true;
+  if (clash.length) overwrite = confirm(`${clash.length} item(s) in the backup have the same name as ones you already have` +
+    ` (${clash.slice(0, 5).join(', ')}${clash.length > 5 ? ', …' : ''}).\n\nOK: replace them with the backup's versions.\nCancel: keep yours and import only the new ones.`);
+  let added = 0;
+  for (const [n, v] of Object.entries(inItems)) if (!items[n] || overwrite) { items[n] = v; added++; }
+  for (const [n, v] of Object.entries(inPals)) if (!pals[n] || overwrite) pals[n] = v;
+  store.set('items', items); store.set('palettes', pals);
+  if (data.settings && confirm('Also use the backup\'s settings (line width and divider)?')) {
+    settings = { ...settings, ...data.settings, ...dividerFrom(data.settings) }; syncInputs(); update(false);
+  }
+  refreshLibrary(); refreshPaletteMenus();
+  toast(`Imported ${added} item(s)`);
+}
+
+refreshLibrary(); syncInputs(); update(false);
+</script>
+</body>
+</html>
